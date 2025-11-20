@@ -184,7 +184,9 @@ pub fn draw_ui(state: &mut Arc<Mutex<State>>, cvar: &mut Arc<Condvar>) {
     let mut paint_ui = || {
         terminal
             .draw(|screen| {
-                let mut state_unlocked = state.lock().unwrap();
+                let mut state_guard = state.lock().unwrap(); 
+
+                let state_inner = &mut *state_guard; 
 
                 // As screen size doesn't change that often (is chaged when terminal window is
                 // resized) so it is unnecessary to calcuate position for components in every draw
@@ -195,57 +197,59 @@ pub fn draw_ui(state: &mut Arc<Mutex<State>>, cvar: &mut Arc<Condvar>) {
                     previous_dimension = current_dimension;
                 }
 
-                screen.render_widget(TopLayout::get_statusbox(&state_unlocked), position.status);
-                screen.render_widget(TopLayout::get_searchbox(&state_unlocked), position.search);
+                screen.render_widget(TopLayout::get_statusbox(state_inner), position.status);
+                screen.render_widget(TopLayout::get_searchbox(state_inner), position.search);
                 screen.render_stateful_widget(
-                    SideBar::get_shortcuts(&state_unlocked),
+                    SideBar::get_shortcuts(state_inner),
                     position.shortcut,
-                    &mut state_unlocked.sidebar,
+                    &mut state_inner.sidebar,
                 );
 
-                // each of below three state keeps data as reference to prevent unnecessaru copy
-                // i.e they holds immutable reference to internal field of state variable so state
-                // is supposed to be borrowed immutable
-                // Again, as render_stateful_widget takes state of widget as mutable reference
-                // which is again inside our state variable so it becomes necessary to have two
-                // reference (one immutable and one mutable) at once
-                // One first thought is to wrap inside some cell but as this loop keeps running in
-                // short time interval copying anything for that purpose would be consuming more
-                // cpu. And it may be good time to play with unsafe
-                let state_ptr = &mut state_unlocked as *mut std::sync::MutexGuard<'_, State<'_>>;
-                let (mut music_state, mut playlist_state, mut artist_state);
-                unsafe {
-                    music_state = &mut (*state_ptr).musicbar.1;
-                    playlist_state = &mut (*state_ptr).playlistbar.1;
-                    artist_state = &mut (*state_ptr).artistbar.1;
-                }
+                let music_table = MiddleLayout::get_music_container(
+                    &state_inner.musicbar.0, 
+                    state_inner.active == Window::Musicbar
+                );
+                screen.render_stateful_widget(
+                    music_table,
+                    position.music,
+                    &mut state_inner.musicbar.1,
+                );
 
-                let music_table = MiddleLayout::get_music_container(&mut state_unlocked);
-                screen.render_stateful_widget(music_table, position.music, &mut music_state);
-                let playlist_table = MiddleBottom::get_playlist_container(&mut state_unlocked);
+                let playlist_table = MiddleBottom::get_playlist_container(
+                    &state_inner.playlistbar.0,
+                    state_inner.active == Window::Playlistbar
+                );
                 screen.render_stateful_widget(
                     playlist_table,
                     position.playlist,
-                    &mut playlist_state,
+                    &mut state_inner.playlistbar.1,
                 );
-                let artist_table = MiddleBottom::get_artist_container(&mut state_unlocked);
-                screen.render_stateful_widget(artist_table, position.artist, &mut artist_state);
 
-                state_unlocked.refresh_mpv_status();
+                let artist_table = MiddleBottom::get_artist_container(
+                    &state_inner.artistbar.0,
+                    state_inner.active == Window::Artistbar
+                );
+                screen.render_stateful_widget(
+                    artist_table,
+                    position.artist,
+                    &mut state_inner.artistbar.1,
+                );
+
+                state_inner.refresh_mpv_status();
 
                 screen.render_widget(
-                    BottomLayout::get_status_bar(&state_unlocked),
+                    BottomLayout::get_status_bar(state_inner),
                     position.music_info,
                 );
                 screen.render_widget(
-                    BottomLayout::get_icons_set(&state_unlocked),
+                    BottomLayout::get_icons_set(state_inner),
                     position.bottom_icons,
                 );
 
-                // Sho this popup at last after everything else is drawn.
+                // Show this popup at last after everything else is drawn.
                 // This makes sure that background is not empty and user can
                 // see some things like progress of music player
-                if let Window::Popup(title, ref content) = state_unlocked.active {
+                if let Window::Popup(title, ref content) = state_inner.active {
                     utils::show_pupop_text(screen, [title, content], &position.popup);
                 }
             })
