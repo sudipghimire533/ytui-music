@@ -120,17 +120,14 @@ impl<'parent> ui::MiddleLayout {
         }
     }
 
-    pub fn get_music_container(state: &'parent mut ui::State) -> Table<'parent> {
-        let block = match state.active {
-            ui::Window::Musicbar => Block::active("Music ".to_owned()),
-            _ => {
-                state.musicbar.1.select(None);
-                Block::with_title("Music ".to_owned())
-            }
+    pub fn get_music_container(items: &'parent [fetcher::MusicUnit], active: bool) -> Table<'parent> {
+        let block = if active {
+            Block::active("Music ".to_owned())
+        } else {
+            Block::with_title("Music ".to_owned())
         };
 
-        let data_list = &state.musicbar.0;
-        let items: Vec<Row> = data_list
+        let rows: Vec<Row> = items
             .iter()
             .map(|music| {
                 Row::new(vec![
@@ -140,7 +137,8 @@ impl<'parent> ui::MiddleLayout {
                 ])
             })
             .collect();
-        let table = Table::new(items)
+
+        let table = Table::new(rows)
             .header(Row::new(vec!["Title", "Artist", "Length"]).style(Style::list_title()))
             .widths(
                 [
@@ -171,16 +169,14 @@ impl<'parent> ui::MiddleBottom {
         }
     }
 
-    pub fn get_playlist_container(state: &'parent mut ui::State) -> Table<'parent> {
-        let block = match state.active {
-            ui::Window::Playlistbar => Block::active("Playlist ".to_owned()),
-            _ => {
-                state.playlistbar.1.select(None);
-                Block::with_title("Playlist ".to_owned())
-            }
+    pub fn get_playlist_container(items: &'parent [fetcher::PlaylistUnit], active: bool) -> Table<'parent> {
+        let block = if active {
+            Block::active("Playlist ".to_owned())
+        } else {
+            Block::with_title("Playlist ".to_owned())
         };
-        let data_list = &state.playlistbar.0;
-        let items: Vec<Row> = data_list
+
+        let rows: Vec<Row> = items
             .iter()
             .map(|playlist| {
                 Row::new(vec![
@@ -190,7 +186,8 @@ impl<'parent> ui::MiddleBottom {
                 ])
             })
             .collect();
-        let table = Table::new(items)
+
+        let table = Table::new(rows)
             .header(Row::new(vec!["#", "Name", "Creator"]).style(Style::list_title()))
             .widths(
                 [
@@ -208,21 +205,19 @@ impl<'parent> ui::MiddleBottom {
         table
     }
 
-    pub fn get_artist_container(state: &'parent mut ui::State) -> Table<'parent> {
-        let block;
-        if state.active == ui::Window::Artistbar {
-            block = Block::active("Artist ".to_string());
+    pub fn get_artist_container(items: &'parent [fetcher::ArtistUnit], active: bool) -> Table<'parent> {
+        let block = if active {
+            Block::active("Artist ".to_string())
         } else {
-            block = Block::with_title("Artist ".to_string());
-            state.artistbar.1.select(None);
-        }
-        let data_list = &state.artistbar;
-        let items: Vec<Row> = data_list
-            .0
+            Block::with_title("Artist ".to_string())
+        };
+
+        let rows: Vec<Row> = items
             .iter()
             .map(|artist| Row::new(vec![artist.video_count.as_str(), artist.name.as_str()]))
             .collect();
-        let table = Table::new(items)
+
+        let table = Table::new(rows)
             .header(Row::new(vec!["#", "Name"]).style(Style::list_title()))
             .widths([Constraint::Percentage(10), Constraint::Percentage(90)].as_ref())
             .column_spacing(1)
